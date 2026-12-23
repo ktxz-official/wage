@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>บัญชีค่าแรง</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="สมุดบัญชีค่าแรง สำหรับเจ้าของและผู้ที่ได้รับอนุญาต">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#f2f5fb;--card:#fff;--fg:#0e1730;--mute:#5a6685;--line:#d6ddee;--accent:#1f4fd8;--on:#fff;--band:#0b1636;--bandfg:#eaf0ff;--ok:#12764a;--due:#a75200;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#070b16;--card:#101830;--fg:#e8eeff;--mute:#9aa7c9;--line:#26325a;--accent:#7da2ff;--on:#07102a;--band:#0d1940;--bandfg:#eaf0ff;--ok:#5fd6a0;--due:#ffb566;--bad:#ff8a80;color-scheme:dark}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 "IBM Plex Sans Thai",system-ui,sans-serif}
+.wrap{max-width:640px;margin:auto;padding:14px max(16px,env(safe-area-inset-right,0px)) 14px max(16px,env(safe-area-inset-left,0px))}
+header{background:var(--band);color:var(--bandfg);padding-top:env(safe-area-inset-top,0px)}
+header .wrap{display:flex;align-items:center;gap:10px;justify-content:space-between}
+h1{margin:0;font-size:1.3rem}
+h2{font-size:1.05rem;margin:22px 0 6px}
+input,select,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
+button{cursor:pointer;min-height:42px}
+button:disabled{opacity:.55;cursor:default}
+.main{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+.danger{color:var(--bad);border-color:var(--bad)}
+.small{min-height:34px;padding:4px 10px;font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px;margin-top:14px}
+.card p{margin:0}
+.mute{color:var(--mute);font-size:.92rem}
+.tabs{display:flex;gap:8px}.tabs button{flex:1}.tabs [aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--on);font-weight:700}
+label{font-size:.92rem;color:var(--mute)}
+.pick{display:grid;grid-template-columns:4.5rem minmax(0,1fr);gap:6px;align-items:center}
+.add{display:flex;gap:6px;margin-top:8px}.add input{flex:1}
+table{width:100%;border-collapse:collapse;background:var(--card);margin-top:12px;table-layout:fixed}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th:first-child,td:first-child{width:5.6rem;font-variant-numeric:tabular-nums}
+th:last-child,td:last-child{width:6.5rem;text-align:right;font-variant-numeric:tabular-nums}
+#sumTbl th:first-child,#sumTbl td:first-child{width:auto}
+tbody.edit tr{cursor:pointer}
+tr.on{outline:2px solid var(--accent)}
+tfoot td{font-weight:700}
+#ed{position:sticky;bottom:env(safe-area-inset-bottom,0px);background:var(--card);border:2px solid var(--accent);border-radius:10px;padding:10px;display:grid;gap:6px;margin-top:10px}
+#ed div{display:flex;gap:6px}#ed div button{flex:1}
+#msg{color:var(--due);margin:8px 0 0;min-height:1.5em}
+.err{color:var(--bad)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.list li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.list li span{min-width:0;overflow-wrap:anywhere}
+.list li div{display:flex;gap:6px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>บัญชีค่าแรง</h1><div><span id="who" class="mute" style="color:inherit;opacity:.85"></span> <button id="out" class="small" type="button" hidden>ออกจากระบบ</button></div></div></header>
+<main class="wrap">
+
+<section id="vLoad"><p class="mute" id="loadTxt">กำลังโหลด…</p></section>
+
+<section id="vAuth" hidden>
+  <div class="card">
+    <div class="tabs"><button id="tabIn" type="button" aria-pressed="true">เข้าสู่ระบบ</button><button id="tabUp" type="button" aria-pressed="false">สมัครสมาชิก</button></div>
+    <label id="nameL" for="aName" hidden>ชื่อของคุณ (ให้เจ้าของเห็นเพื่อตรวจสอบ)</label>
+    <input id="aName" maxlength="40" placeholder="ชื่อ-นามสกุล" autocomplete="name" hidden>
+    <label for="aMail">อีเมล</label>
+    <input id="aMail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="name@example.com">
+    <label for="aPass">รหัสผ่าน (อย่างน้อย 6 ตัว)</label>
+    <input id="aPass" type="password" autocomplete="current-password" placeholder="รหัสผ่าน">
+    <button id="aGo" class="main" type="button">เข้าสู่ระบบ</button>
+    <button id="aReset" class="small" type="button">ลืมรหัสผ่าน</button>
+    <p id="aMsg" class="err" role="status"></p>
+    <p class="mute">ข้อมูลในหน้านี้เป็นข้อมูลส่วนตัว ดูได้เฉพาะเจ้าของและผู้ที่เจ้าของอนุญาตเท่านั้น</p>
+  </div>
+</section>
+
+<section id="vClaim" hidden>
+  <div class="card">
+    <b>ยังไม่มีเจ้าของระบบ</b>
+    <p>ถ้านี่คือบัญชีของเจ้าของเว็บ กดปุ่มด้านล่างเพื่อตั้งตัวเองเป็นเจ้าของ (ทำได้ครั้งเดียว ตั้งแล้วเปลี่ยนไม่ได้) เจ้าของเท่านั้นที่ลงข้อมูลและอนุญาตให้คนอื่นดูได้</p>
+    <p class="mute">ควรกดทันทีหลังเปิดเว็บครั้งแรก ก่อนส่งลิงก์ให้ใคร</p>
+    <button id="cGo" class="main" type="button">ตั้งฉันเป็นเจ้าของ</button>
+    <p id="cMsg" class="err" role="status"></p>
+  </div>
+</section>
+
+<section id="vWait" hidden>
+  <div class="card">
+    <b id="wTitle">ต้องได้รับอนุญาตก่อน</b>
+    <p id="wTxt">บัญชีนี้ยังไม่ได้รับสิทธิ์เปิดดูข้อมูล กดขอสิทธิ์ แล้วรอเจ้าของอนุมัติ</p>
+    <button id="wAsk" class="main" type="button">ขอสิทธิ์เข้าดู</button>
+    <button id="wChk" type="button">ตรวจสอบอีกครั้ง</button>
+    <p id="wMsg" class="err" role="status"></p>
+  </div>
+</section>
+
+<section id="vApp" hidden>
+  <div class="pick">
+    <label for="y">พ.ศ.</label><select id="y"></select>
+    <label for="m">เดือน</label><select id="m"></select>
+    <label for="n">ชื่อ</label><select id="n"></select>
+  </div>
+  <form id="addp" class="add" hidden><input id="newn" maxlength="40" placeholder="เพิ่มชื่อคนใหม่" aria-label="ชื่อคนใหม่"><button class="main">เพิ่ม</button></form>
+  <p id="msg" role="status"></p>
+  <table><thead><tr><th>ว/ด/ป</th><th>รายการ</th><th>จำนวน</th></tr></thead><tbody id="tb"></tbody>
+  <tfoot><tr><td colspan="2">รวม</td><td id="sum">0</td></tr></tfoot></table>
+  <button id="dl" class="main" type="button" style="width:100%;margin-top:10px">ดาวน์โหลดไฟล์ Excel (.xlsx) ของคนนี้</button>
+  <button id="dlall" class="main" type="button" style="width:100%;margin-top:8px">ดาวน์โหลดทุกคนในไฟล์เดียว</button>
+  <h2>สรุปทุกคนในเดือนนี้</h2>
+  <table id="sumTbl"><thead><tr><th>ชื่อ</th><th>รวม</th></tr></thead><tbody id="sumb"></tbody><tfoot><tr><td>รวมทุกคน</td><td id="grand">0</td></tr></tfoot></table>
+
+  <div id="ownerPanel" hidden>
+    <h2>คำขอสิทธิ์เข้าดู</h2>
+    <ul class="list" id="reqL"></ul>
+    <h2>ผู้ที่ได้รับสิทธิ์เข้าดู</h2>
+    <ul class="list" id="vwL"></ul>
+  </div>
+
+  <form id="ed" hidden>
+    <b id="edt"></b>
+    <input id="t" maxlength="200" placeholder="รายการ" aria-label="รายการ">
+    <input id="a" type="number" inputmode="decimal" step="0.01" min="0" placeholder="จำนวน (บาท)" aria-label="จำนวน">
+    <div><button class="main" id="save">บันทึก</button><button type="button" id="clr" class="danger">ลบรายการ</button><button type="button" id="close">ปิด</button></div>
+  </form>
+</section>
+
+</main>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+const app = initializeApp({
+  apiKey: "AIzaSyASR-3LuWF4x9kaXUBn2oXsX4KFy4ohFx4",
+  authDomain: "ktxz-wage.firebaseapp.com",
+  projectId: "ktxz-wage",
+  storageBucket: "ktxz-wage.firebasestorage.app",
+  messagingSenderId: "75374736649",
+  appId: "1:75374736649:web:f2a0ac0b44c5a3e472cfd8"
+});
+const auth = getAuth(app), db = getFirestore(app);
+
+const $ = id => document.getElementById(id);
+const el = (tag, text) => { const e = document.createElement(tag); if (text != null) e.textContent = text; return e; };
+const opt = (v, text) => { const o = el('option', text); o.value = v; return o; };
+const months = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const AUTHERR = {
+  'auth/invalid-credential': 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'auth/wrong-password': 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'auth/user-not-found': 'ไม่พบบัญชีนี้',
+  'auth/email-already-in-use': 'อีเมลนี้สมัครไว้แล้ว ลองเข้าสู่ระบบ', 'auth/weak-password': 'รหัสผ่านสั้นเกินไป ใช้อย่างน้อย 6 ตัว',
+  'auth/invalid-email': 'รูปแบบอีเมลไม่ถูกต้อง', 'auth/too-many-requests': 'ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่',
+  'auth/network-request-failed': 'ต่อเน็ตไม่ได้ ลองใหม่', 'auth/missing-password': 'ใส่รหัสผ่านก่อน'
+};
+const errTxt = e => { const c = (e && e.code) || ''; return AUTHERR[c] || (c.indexOf('permission') >= 0 ? 'ไม่มีสิทธิ์ทำรายการนี้ (หรือกฎ Firebase ยังไม่ได้ตั้งค่า)' : 'ผิดพลาด ลองอีกครั้ง'); };
+
+/* ---------- view switching ---------- */
+const VIEWS = ['vLoad', 'vAuth', 'vClaim', 'vWait', 'vApp'];
+function show(v) { VIEWS.forEach(k => $(k).hidden = k !== v); }
+
+/* ---------- auth screen ---------- */
+let signup = false;
+function setTab(up) {
+  signup = up; $('tabIn').setAttribute('aria-pressed', up ? 'false' : 'true'); $('tabUp').setAttribute('aria-pressed', up ? 'true' : 'false');
+  $('aName').hidden = $('nameL').hidden = !up; $('aGo').textContent = up ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ';
+  $('aPass').autocomplete = up ? 'new-password' : 'current-password'; $('aMsg').textContent = '';
+}
+$('tabIn').onclick = () => setTab(false); $('tabUp').onclick = () => setTab(true);
+$('aGo').onclick = async () => {
+  const mail = $('aMail').value.trim(), pass = $('aPass').value, name = $('aName').value.trim();
+  if (!mail || !pass) { $('aMsg').textContent = 'ใส่อีเมลและรหัสผ่านก่อน'; return; }
+  if (signup && !name) { $('aMsg').textContent = 'ใส่ชื่อของคุณก่อน'; return; }
+  $('aGo').disabled = true; $('aMsg').textContent = 'กำลังดำเนินการ…';
+  try {
+    if (signup) { const c = await createUserWithEmailAndPassword(auth, mail, pass); try { await updateProfile(c.user, { displayName: name }); } catch (e) {} }
+    else await signInWithEmailAndPassword(auth, mail, pass);
+    $('aMsg').textContent = '';
+  } catch (e) { $('aMsg').textContent = errTxt(e); }
+  $('aGo').disabled = false;
+};
+$('aReset').onclick = async () => {
+  const mail = $('aMail').value.trim(); if (!mail) { $('aMsg').textContent = 'ใส่อีเมลก่อน แล้วกด ลืมรหัสผ่าน'; return; }
+  try { await sendPasswordResetEmail(auth, mail); $('aMsg').textContent = 'ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลแล้ว (ดูในจดหมายขยะด้วย)'; } catch (e) { $('aMsg').textContent = errTxt(e); }
+};
+$('out').onclick = () => signOut(auth);
+
+/* ---------- access flow ---------- */
+let me = null, role = '', unsubs = [];
+function stopAll() { unsubs.forEach(f => { try { f(); } catch (e) {} }); unsubs = []; }
+onAuthStateChanged(auth, u => { me = u; stopAll(); role = ''; $('out').hidden = !u; $('who').textContent = u ? (u.displayName || u.email || '') : ''; enter(); });
+
+async function enter() {
+  if (!me) { show('vAuth'); return; }
+  show('vLoad'); $('loadTxt').textContent = 'กำลังตรวจสอบสิทธิ์…';
+  const u = me;
+  try {
+    const od = await getDoc(doc(db, 'config', 'owner'));
+    if (me !== u) return;
+    if (!od.exists()) { show('vClaim'); return; }
+    if (od.data().uid === u.uid) { role = 'owner'; startApp(); return; }
+    const vd = await getDoc(doc(db, 'viewers', u.uid));
+    if (me !== u) return;
+    if (vd.exists()) { role = 'viewer'; startApp(); return; }
+    const rd = await getDoc(doc(db, 'requests', u.uid));
+    if (me !== u) return;
+    waitScreen(rd.exists());
+  } catch (e) {
+    $('loadTxt').textContent = 'เปิดข้อมูลไม่ได้: ' + errTxt(e) + ' ลองรีเฟรชหน้านี้';
+  }
+}
+function waitScreen(asked) {
+  show('vWait');
+  $('wTitle').textContent = asked ? 'ส่งคำขอแล้ว รอเจ้าของอนุมัติ' : 'ต้องได้รับอนุญาตก่อน';
+  $('wTxt').textContent = asked ? 'เมื่อเจ้าของอนุมัติแล้ว กด "ตรวจสอบอีกครั้ง" เพื่อเข้าดู' : 'บัญชีนี้ยังไม่ได้รับสิทธิ์เปิดดูข้อมูล กดขอสิทธิ์ แล้วรอเจ้าของอนุมัติ';
+  $('wAsk').hidden = asked; $('wMsg').textContent = '';
+}
+$('wAsk').onclick = async () => {
+  $('wAsk').disabled = true;
+  try { await setDoc(doc(db, 'requests', me.uid), { name: (me.displayName || '').slice(0, 40) || 'ไม่ระบุชื่อ', email: (me.email || '').slice(0, 100), at: serverTimestamp() }); waitScreen(true); }
+  catch (e) { $('wMsg').textContent = errTxt(e); }
+  $('wAsk').disabled = false;
+};
+$('wChk').onclick = () => enter();
+$('cGo').onclick = async () => {
+  $('cGo').disabled = true;
+  try { await setDoc(doc(db, 'config', 'owner'), { uid: me.uid }); await enter(); }
+  catch (e) { $('cMsg').textContent = errTxt(e); }
+  $('cGo').disabled = false;
+};
+
+/* ---------- ledger ---------- */
+let sheets = [], col = null, day = null;
+const now = new Date();
+for (let y = now.getFullYear() - 2; y <= now.getFullYear() + 3; y++) $('y').append(opt(y, y + 543));
+months.forEach((t, i) => $('m').append(opt(i + 1, t)));
+$('y').value = now.getFullYear(); $('m').value = now.getMonth() + 1;
+const owner = () => role === 'owner';
+const sheet = (name = $('n').value) => sheets.find(s => s.name === name && s.y === +$('y').value && s.m === +$('m').value);
+const allNames = () => [...new Set(sheets.map(s => s.name))].sort((a, b) => a.localeCompare(b, 'th'));
+const total = name => Object.values(sheet(name)?.rows || {}).reduce((t, r) => t + (typeof r.a === 'number' ? r.a : 0), 0);
+const sid = (name, y, m) => y + '_' + m + '_' + encodeURIComponent(name);
+function names(select) {
+  const list = allNames(), keep = select || $('n').value;
+  $('n').replaceChildren(...(list.length ? list.map(x => opt(x, x)) : [opt('', 'ยังไม่มีชื่อ')]));
+  if (list.includes(keep)) $('n').value = keep;
+}
+function render() {
+  const y = +$('y').value, m = +$('m').value, rows = sheet()?.rows || {};
+  let sum = 0; const trs = [];
+  for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) {
+    const r = rows[d] || {}, tr = el('tr');
+    if (typeof r.a === 'number') sum += r.a;
+    tr.append(el('td', d + '/' + m + '/' + String(y + 543).slice(-2)), el('td', r.t || ''), el('td', typeof r.a === 'number' ? r.a.toLocaleString('th-TH') : ''));
+    if (d === day) tr.className = 'on';
+    if (owner()) { tr.tabIndex = 0; tr.onclick = () => openDay(d); tr.onkeydown = e => { if (e.key === 'Enter') openDay(d); }; }
+    trs.push(tr);
+  }
+  $('tb').className = owner() ? 'edit' : '';
+  $('tb').replaceChildren(...trs); $('sum').textContent = sum.toLocaleString('th-TH');
+  let grand = 0;
+  $('sumb').replaceChildren(...allNames().map(name => {
+    const t = total(name), tr = el('tr'); grand += t;
+    tr.append(el('td', name), el('td', t.toLocaleString('th-TH'))); tr.tabIndex = 0; tr.style.cursor = 'pointer';
+    const go = () => { $('n').value = name; shut(); $('n').scrollIntoView(); };
+    tr.onclick = go; tr.onkeydown = e => { if (e.key === 'Enter') go(); };
+    return tr;
+  }));
+  $('grand').textContent = grand.toLocaleString('th-TH');
+}
+function shut() { day = null; $('ed').hidden = true; render(); }
+function openDay(d) {
+  if (!owner()) return;
+  if (!$('n').value) { $('msg').textContent = 'เพิ่มชื่อคนก่อน แล้วค่อยแตะช่องวันที่'; return; }
+  day = d; const r = sheet()?.rows?.[d] || {};
+  $('edt').textContent = $('n').value + ' วันที่ ' + d + ' ' + months[$('m').value - 1];
+  $('t').value = r.t || ''; $('a').value = typeof r.a === 'number' ? r.a : '';
+  $('ed').hidden = false; render(); $('t').focus();
+}
+$('close').onclick = shut;
+['y', 'm', 'n'].forEach(id => $(id).onchange = shut);
+async function writeRow(d, row) {
+  const name = $('n').value, y = +$('y').value, m = +$('m').value;
+  await setDoc(doc(db, 'sheets', sid(name, y, m)), { name, y, m, rows: { [d]: row } }, { merge: true });
+}
+$('ed').onsubmit = async e => {
+  e.preventDefault();
+  const a = $('a').value === '' ? null : Number($('a').value);
+  if (a !== null && !(a >= 0 && a <= 100000000)) { $('msg').textContent = 'จำนวนเงินไม่ถูกต้อง'; return; }
+  $('save').disabled = true;
+  try { await writeRow(day, { t: $('t').value.trim().slice(0, 200), a }); $('msg').textContent = 'บันทึกแล้ว'; shut(); }
+  catch (err) { $('msg').textContent = 'บันทึกไม่สำเร็จ ' + errTxt(err); }
+  $('save').disabled = false;
+};
+$('clr').onclick = async () => {
+  if (!confirm('ลบรายการของวันที่นี้?')) return;
+  try { await writeRow(day, { t: '', a: null }); $('msg').textContent = 'ลบแล้ว'; shut(); } catch (err) { $('msg').textContent = 'ลบไม่สำเร็จ ' + errTxt(err); }
+};
+$('addp').onsubmit = async e => {
+  e.preventDefault();
+  const v = $('newn').value.trim().replace(/\//g, '-'); if (!v) return;
+  if (allNames().includes(v)) { names(v); shut(); $('newn').value = ''; $('msg').textContent = 'มีชื่อนี้แล้ว'; return; }
+  const btn = $('addp').querySelector('button'); btn.disabled = true;
+  try {
+    const y = +$('y').value, m = +$('m').value;
+    await setDoc(doc(db, 'sheets', sid(v, y, m)), { name: v, y, m, rows: {} });
+    $('newn').value = ''; $('n').value = v; $('msg').textContent = 'เพิ่ม ' + v + ' แล้ว';
+  } catch (err) { $('msg').textContent = 'เพิ่มชื่อไม่สำเร็จ ' + errTxt(err); }
+  btn.disabled = false;
+};
+
+function startApp() {
+  show('vApp'); $('addp').hidden = !owner(); $('ownerPanel').hidden = !owner(); $('msg').textContent = 'กำลังโหลดข้อมูล…';
+  names(); render();
+  unsubs.push(onSnapshot(collection(db, 'sheets'), s => {
+    sheets = s.docs.map(x => ({ id: x.id, ...x.data() }));
+    if ($('msg').textContent === 'กำลังโหลดข้อมูล…') $('msg').textContent = '';
+    const keep = $('n').value; names(keep); render();
+    if (!sheets.length && !owner()) $('msg').textContent = 'ยังไม่มีข้อมูล';
+  }, err => { $('msg').textContent = 'โหลดข้อมูลไม่ได้ ' + errTxt(err); }));
+  if (owner()) {
+    unsubs.push(onSnapshot(collection(db, 'requests'), s => {
+      const li = [];
+      s.docs.forEach(x => {
+        const v = x.data(), l = el('li'), sp = el('span', (v.name || 'ไม่ระบุชื่อ') + ' · ' + (v.email || '')), box = el('div');
+        const ok = el('button', 'อนุญาต'); ok.className = 'small main'; ok.type = 'button';
+        ok.onclick = async () => { ok.disabled = true; try { await setDoc(doc(db, 'viewers', x.id), { name: v.name || '', email: v.email || '', at: serverTimestamp() }); await deleteDoc(doc(db, 'requests', x.id)); } catch (e) { $('msg').textContent = errTxt(e); ok.disabled = false; } };
+        const no = el('button', 'ปฏิเสธ'); no.className = 'small'; no.type = 'button';
+        no.onclick = async () => { try { await deleteDoc(doc(db, 'requests', x.id)); } catch (e) { $('msg').textContent = errTxt(e); } };
+        box.append(ok, no); l.append(sp, box); li.push(l);
+      });
+      if (!li.length) { const l = el('li', 'ไม่มีคำขอใหม่'); li.push(l); }
+      $('reqL').replaceChildren(...li);
+    }, () => {}));
+    unsubs.push(onSnapshot(collection(db, 'viewers'), s => {
+      const li = [];
+      s.docs.forEach(x => {
+        const v = x.data(), l = el('li'), sp = el('span', (v.name || 'ไม่ระบุชื่อ') + ' · ' + (v.email || ''));
+        const rm = el('button', 'ถอนสิทธิ์'); rm.className = 'small danger'; rm.type = 'button';
+        rm.onclick = async () => { if (!confirm('ถอนสิทธิ์ของ ' + (v.name || v.email) + '?')) return; try { await deleteDoc(doc(db, 'viewers', x.id)); } catch (e) { $('msg').textContent = errTxt(e); } };
+        l.append(sp, rm); li.push(l);
+      });
+      if (!li.length) li.push(el('li', 'ยังไม่มีผู้ได้รับสิทธิ์'));
+      $('vwL').replaceChildren(...li);
+    }, () => {}));
+  }
+}
+
+/* ---------- Excel export ---------- */
+function loadExcel() {
+  if (window.ExcelJS) return Promise.resolve();
+  return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload = ok; s.onerror = () => no(new Error('x')); document.head.appendChild(s); });
+}
+function build(wb, tab, name, y, m) {
+  const ws = wb.addWorksheet(tab, { properties: { defaultRowHeight: 33.75 }, pageSetup: { paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 1, horizontalCentered: true } });
+  ws.columns = Array(5).fill().map(() => ({ width: 19.23 }));
+  const rows = sheet(name)?.rows || {}, days = new Date(y, m, 0).getDate(), line = { style: 'thin', color: { argb: 'FF404040' } };
+  const put = (ref, v, size, bold) => { const c = ws.getCell(ref); c.value = v; c.font = { name: 'Tahoma', size, bold }; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; return c; };
+  for (let n = 1; n <= 36; n++) ws.getRow(n).height = 33.75;
+  put('B1', 'พ.ศ. ' + (y + 543), 14, true); put('B2', 'เดือน ' + months[m - 1], 11, true); put('B3', 'ชื่อ ' + name, 11, true);
+  ['ว/ด/ป', 'รายการ', 'จำนวน'].forEach((t, i) => {
+    const c = put('ABC'[i] + '4', t, 11, true);
+    c.font = { name: 'Tahoma', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF156082' } };
+    c.border = { top: line, left: line, bottom: line, right: line };
+  });
+  let sum = 0;
+  for (let n = 5; n <= 36; n++) {
+    const d = n - 4, r = d <= days ? rows[d] || {} : {};
+    if (typeof r.a === 'number') sum += r.a;
+    const values = n === 36 ? [null, 'รวม', { formula: 'SUM(C5:C35)', result: sum }] : [d <= days ? d + '/' + m + '/' + String(y + 543).slice(-2) : null, r.t || null, typeof r.a === 'number' ? r.a : null];
+    values.forEach((v, i) => { const c = put('ABC'[i] + n, v, 11, n === 36); c.border = { top: line, left: line, bottom: line, right: line }; if (i === 2) c.numFmt = '#,##0.##'; });
+  }
+  ws.autoFilter = 'A4:C35';
+}
+async function saveXlsx(everyone) {
+  const y = +$('y').value, m = +$('m').value, list = everyone ? allNames() : [$('n').value];
+  if (!list.length || !list[0]) { $('msg').textContent = 'ยังไม่มีชื่อคนงาน'; return; }
+  $('msg').textContent = 'กำลังสร้างไฟล์…';
+  try {
+    await loadExcel();
+    const wb = new ExcelJS.Workbook(), used = new Set();
+    for (const name of list) {
+      const base = name.replace(/[\[\]:*?\/\\']/g, '').slice(0, 28) || 'คนงาน';
+      let tab = base, i = 2; while (used.has(tab.toLowerCase())) tab = base + ' ' + i++;
+      used.add(tab.toLowerCase()); build(wb, tab, name, y, m);
+    }
+    const file = ['รายการทำงาน', everyone ? 'ทุกคน' : list[0], months[m - 1], y + 543].join(' ').replace(/[\\/:*?"<>|]/g, '') + '.xlsx';
+    const buf = await wb.xlsx.writeBuffer();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = file;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    $('msg').textContent = 'ดาวน์โหลดแล้ว';
+  } catch (e) { $('msg').textContent = 'สร้างไฟล์ Excel ไม่ได้ ต้องต่อเน็ต แล้วลองอีกครั้ง'; }
+}
+$('dl').onclick = () => saveXlsx(false); $('dlall').onclick = () => saveXlsx(true);
+</script>
+</body>
+</html>
