@@ -34,8 +34,10 @@ label{font-size:.92rem;color:var(--mute)}
 table{width:100%;border-collapse:collapse;background:var(--card);margin-top:12px;table-layout:fixed}
 th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 th:first-child,td:first-child{width:5.6rem;font-variant-numeric:tabular-nums}
-th:last-child,td:last-child{width:6.5rem;text-align:right;font-variant-numeric:tabular-nums}
-#sumTbl th:first-child,#sumTbl td:first-child{width:auto}
+th:nth-child(n+3),td:nth-child(n+3){width:5.6rem;text-align:right;font-variant-numeric:tabular-nums}
+#sumTbl{min-width:0}#sumTbl th:first-child,#sumTbl td:first-child{width:auto}
+.tw{overflow-x:auto;margin-top:12px}.tw table{margin-top:0;min-width:34rem}
+#ed .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 tbody.edit tr{cursor:pointer}
 tr.on{outline:2px solid var(--accent)}
 tfoot td{font-weight:700}
@@ -101,12 +103,12 @@ tfoot td{font-weight:700}
   </div>
   <form id="addp" class="add" hidden><input id="newn" maxlength="40" placeholder="เพิ่มชื่อคนใหม่" aria-label="ชื่อคนใหม่"><button class="main">เพิ่ม</button></form>
   <p id="msg" role="status"></p>
-  <table><thead><tr><th>ว/ด/ป</th><th>รายการ</th><th>จำนวน</th></tr></thead><tbody id="tb"></tbody>
-  <tfoot><tr><td colspan="2">รวม</td><td id="sum">0</td></tr></tfoot></table>
+  <div class="tw"><table><thead><tr><th>ว/ด/ป</th><th>รายการ</th><th>จำนวน</th><th>ค่าแรง</th><th>เงินเบิก</th></tr></thead><tbody id="tb"></tbody>
+  <tfoot><tr><td colspan="2">รวม</td><td id="sum">0</td><td id="sumw">0</td><td id="sumb2">0</td></tr></tfoot></table></div>
   <button id="dl" class="main" type="button" style="width:100%;margin-top:10px">ดาวน์โหลดไฟล์ Excel (.xlsx) ของคนนี้</button>
   <button id="dlall" class="main" type="button" style="width:100%;margin-top:8px">ดาวน์โหลดทุกคนในไฟล์เดียว</button>
   <h2>สรุปทุกคนในเดือนนี้</h2>
-  <table id="sumTbl"><thead><tr><th>ชื่อ</th><th>รวม</th></tr></thead><tbody id="sumb"></tbody><tfoot><tr><td>รวมทุกคน</td><td id="grand">0</td></tr></tfoot></table>
+  <div class="tw"><table id="sumTbl"><thead><tr><th>ชื่อ</th><th>จำนวน</th><th>ค่าแรง</th><th>เงินเบิก</th></tr></thead><tbody id="sumb"></tbody><tfoot><tr><td>รวมทุกคน</td><td id="grand">0</td><td id="grandw">0</td><td id="grandb">0</td></tr></tfoot></table></div>
 
   <div id="ownerPanel" hidden>
     <h2>คำขอสิทธิ์เข้าดู</h2>
@@ -118,7 +120,8 @@ tfoot td{font-weight:700}
   <form id="ed" hidden>
     <b id="edt"></b>
     <input id="t" maxlength="200" placeholder="รายการ" aria-label="รายการ">
-    <input id="a" type="number" inputmode="decimal" step="0.01" min="0" placeholder="จำนวน (บาท)" aria-label="จำนวน">
+    <input id="a" maxlength="40" placeholder="จำนวน (ใส่ตัวเลขหรือตัวหนังสือก็ได้)" aria-label="จำนวน" autocomplete="off">
+    <div class="two"><input id="w" maxlength="40" placeholder="ค่าแรง" aria-label="ค่าแรง" autocomplete="off"><input id="b" maxlength="40" placeholder="เงินเบิก" aria-label="เงินเบิก" autocomplete="off"></div>
     <div><button class="main" id="save">บันทึก</button><button type="button" id="clr" class="danger">ลบรายการ</button><button type="button" id="close">ปิด</button></div>
   </form>
 </section>
@@ -235,7 +238,10 @@ $('y').value = now.getFullYear(); $('m').value = now.getMonth() + 1;
 const owner = () => role === 'owner';
 const sheet = (name = $('n').value) => sheets.find(s => s.name === name && s.y === +$('y').value && s.m === +$('m').value);
 const allNames = () => [...new Set(sheets.map(s => s.name))].sort((a, b) => a.localeCompare(b, 'th'));
-const total = name => Object.values(sheet(name)?.rows || {}).reduce((t, r) => t + (typeof r.a === 'number' ? r.a : 0), 0);
+const FIELDS = ['a', 'w', 'b'];
+const total = (name, k = 'a') => Object.values(sheet(name)?.rows || {}).reduce((t, r) => t + (typeof r[k] === 'number' ? r[k] : 0), 0);
+const cell = v => typeof v === 'number' ? v.toLocaleString('th-TH') : (typeof v === 'string' ? v : '');
+const parseVal = str => { const t = str.trim().slice(0, 40), n = t.replace(/,/g, ''); return t === '' ? null : (/^-?\d+(\.\d+)?$/.test(n) ? Number(n) : t); };
 const sid = (name, y, m) => y + '_' + m + '_' + encodeURIComponent(name);
 function names(select) {
   const list = allNames(), keep = select || $('n').value;
@@ -244,26 +250,26 @@ function names(select) {
 }
 function render() {
   const y = +$('y').value, m = +$('m').value, rows = sheet()?.rows || {};
-  let sum = 0; const trs = [];
+  const sums = { a: 0, w: 0, b: 0 }; const trs = [];
   for (let d = 1; d <= new Date(y, m, 0).getDate(); d++) {
     const r = rows[d] || {}, tr = el('tr');
-    if (typeof r.a === 'number') sum += r.a;
-    tr.append(el('td', d + '/' + m + '/' + String(y + 543).slice(-2)), el('td', r.t || ''), el('td', typeof r.a === 'number' ? r.a.toLocaleString('th-TH') : ''));
+    FIELDS.forEach(k => { if (typeof r[k] === 'number') sums[k] += r[k]; });
+    tr.append(el('td', d + '/' + m + '/' + String(y + 543).slice(-2)), el('td', r.t || ''), el('td', cell(r.a)), el('td', cell(r.w)), el('td', cell(r.b)));
     if (d === day) tr.className = 'on';
     if (owner()) { tr.tabIndex = 0; tr.onclick = () => openDay(d); tr.onkeydown = e => { if (e.key === 'Enter') openDay(d); }; }
     trs.push(tr);
   }
   $('tb').className = owner() ? 'edit' : '';
-  $('tb').replaceChildren(...trs); $('sum').textContent = sum.toLocaleString('th-TH');
-  let grand = 0;
+  $('tb').replaceChildren(...trs); $('sum').textContent = sums.a.toLocaleString('th-TH'); $('sumw').textContent = sums.w.toLocaleString('th-TH'); $('sumb2').textContent = sums.b.toLocaleString('th-TH');
+  const grand = { a: 0, w: 0, b: 0 };
   $('sumb').replaceChildren(...allNames().map(name => {
-    const t = total(name), tr = el('tr'); grand += t;
-    tr.append(el('td', name), el('td', t.toLocaleString('th-TH'))); tr.tabIndex = 0; tr.style.cursor = 'pointer';
+    const tr = el('tr'); FIELDS.forEach(k => grand[k] += total(name, k));
+    tr.append(el('td', name), ...FIELDS.map(k => el('td', total(name, k).toLocaleString('th-TH')))); tr.tabIndex = 0; tr.style.cursor = 'pointer';
     const go = () => { $('n').value = name; shut(); $('n').scrollIntoView(); };
     tr.onclick = go; tr.onkeydown = e => { if (e.key === 'Enter') go(); };
     return tr;
   }));
-  $('grand').textContent = grand.toLocaleString('th-TH');
+  $('grand').textContent = grand.a.toLocaleString('th-TH'); $('grandw').textContent = grand.w.toLocaleString('th-TH'); $('grandb').textContent = grand.b.toLocaleString('th-TH');
 }
 function shut() { day = null; $('ed').hidden = true; render(); }
 function openDay(d) {
@@ -271,7 +277,7 @@ function openDay(d) {
   if (!$('n').value) { $('msg').textContent = 'เพิ่มชื่อคนก่อน แล้วค่อยแตะช่องวันที่'; return; }
   day = d; const r = sheet()?.rows?.[d] || {};
   $('edt').textContent = $('n').value + ' วันที่ ' + d + ' ' + months[$('m').value - 1];
-  $('t').value = r.t || ''; $('a').value = typeof r.a === 'number' ? r.a : '';
+  $('t').value = r.t || ''; $('a').value = r.a == null ? '' : String(r.a); $('w').value = r.w == null ? '' : String(r.w); $('b').value = r.b == null ? '' : String(r.b);
   $('ed').hidden = false; render(); $('t').focus();
 }
 $('close').onclick = shut;
@@ -282,16 +288,16 @@ async function writeRow(d, row) {
 }
 $('ed').onsubmit = async e => {
   e.preventDefault();
-  const a = $('a').value === '' ? null : Number($('a').value);
-  if (a !== null && !(a >= 0 && a <= 100000000)) { $('msg').textContent = 'จำนวนเงินไม่ถูกต้อง'; return; }
+  const a = parseVal($('a').value), w = parseVal($('w').value), b = parseVal($('b').value);
+  if ([a, w, b].some(v => typeof v === 'number' && !(Math.abs(v) <= 1e9))) { $('msg').textContent = 'ตัวเลขไม่ถูกต้อง'; return; }
   $('save').disabled = true;
-  try { await writeRow(day, { t: $('t').value.trim().slice(0, 200), a }); $('msg').textContent = 'บันทึกแล้ว'; shut(); }
+  try { await writeRow(day, { t: $('t').value.trim().slice(0, 200), a, w, b }); $('msg').textContent = 'บันทึกแล้ว'; shut(); }
   catch (err) { $('msg').textContent = 'บันทึกไม่สำเร็จ ' + errTxt(err); }
   $('save').disabled = false;
 };
 $('clr').onclick = async () => {
   if (!confirm('ลบรายการของวันที่นี้?')) return;
-  try { await writeRow(day, { t: '', a: null }); $('msg').textContent = 'ลบแล้ว'; shut(); } catch (err) { $('msg').textContent = 'ลบไม่สำเร็จ ' + errTxt(err); }
+  try { await writeRow(day, { t: '', a: null, w: null, b: null }); $('msg').textContent = 'ลบแล้ว'; shut(); } catch (err) { $('msg').textContent = 'ลบไม่สำเร็จ ' + errTxt(err); }
 };
 $('addp').onsubmit = async e => {
   e.preventDefault();
@@ -355,20 +361,20 @@ function build(wb, tab, name, y, m) {
   const put = (ref, v, size, bold) => { const c = ws.getCell(ref); c.value = v; c.font = { name: 'Tahoma', size, bold }; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; return c; };
   for (let n = 1; n <= 36; n++) ws.getRow(n).height = 33.75;
   put('B1', 'พ.ศ. ' + (y + 543), 14, true); put('B2', 'เดือน ' + months[m - 1], 11, true); put('B3', 'ชื่อ ' + name, 11, true);
-  ['ว/ด/ป', 'รายการ', 'จำนวน'].forEach((t, i) => {
-    const c = put('ABC'[i] + '4', t, 11, true);
+  ['ว/ด/ป', 'รายการ', 'จำนวน', 'ค่าแรง', 'เงินเบิก'].forEach((t, i) => {
+    const c = put('ABCDE'[i] + '4', t, 11, true);
     c.font = { name: 'Tahoma', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
     c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF156082' } };
     c.border = { top: line, left: line, bottom: line, right: line };
   });
-  let sum = 0;
+
   for (let n = 5; n <= 36; n++) {
     const d = n - 4, r = d <= days ? rows[d] || {} : {};
-    if (typeof r.a === 'number') sum += r.a;
-    const values = n === 36 ? [null, 'รวม', { formula: 'SUM(C5:C35)', result: sum }] : [d <= days ? d + '/' + m + '/' + String(y + 543).slice(-2) : null, r.t || null, typeof r.a === 'number' ? r.a : null];
-    values.forEach((v, i) => { const c = put('ABC'[i] + n, v, 11, n === 36); c.border = { top: line, left: line, bottom: line, right: line }; if (i === 2) c.numFmt = '#,##0.##'; });
+    const cv = k => typeof r[k] === 'number' || typeof r[k] === 'string' ? r[k] : null;
+    const values = n === 36 ? [null, 'รวม', null, null, null] : [d <= days ? d + '/' + m + '/' + String(y + 543).slice(-2) : null, r.t || null, cv('a'), cv('w'), cv('b')];
+    values.forEach((v, i) => { const c = put('ABCDE'[i] + n, v, 11, n === 36); c.border = { top: line, left: line, bottom: line, right: line }; if (i >= 2 && typeof v === 'number') c.numFmt = Number.isInteger(v) ? '#,##0' : '#,##0.00'; });
   }
-  ws.autoFilter = 'A4:C35';
+  ws.autoFilter = 'A4:E35';
 }
 async function saveXlsx(everyone) {
   const y = +$('y').value, m = +$('m').value, list = everyone ? allNames() : [$('n').value];
@@ -382,7 +388,7 @@ async function saveXlsx(everyone) {
       let tab = base, i = 2; while (used.has(tab.toLowerCase())) tab = base + ' ' + i++;
       used.add(tab.toLowerCase()); build(wb, tab, name, y, m);
     }
-    const file = ['รายการทำงาน', everyone ? 'ทุกคน' : list[0], months[m - 1], y + 543].join(' ').replace(/[\\/:*?"<>|]/g, '') + '.xlsx';
+    const file = ['รายการทำงาน', everyone ? 'ทุกคน' : list[0], months[m - 1] + (y + 543)].join(' ').replace(/[\\/:*?"<>|]/g, '') + '.xlsx';
     const buf = await wb.xlsx.writeBuffer();
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = file;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
